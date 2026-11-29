@@ -48,9 +48,9 @@ describe("public website analytics controls", () => {
   it("does not load Google outside the default region before a choice", async () => {
     policy(false);
     render(<PublicAnalytics config={config} />);
-    expect(await screen.findByRole("heading", { name: "Optional website analytics" })).toBeTruthy();
+    fireEvent.click(await screen.findByRole("button", { name: "Cookies" }));
     expect(script()).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Turn analytics on" }));
+    fireEvent.click(screen.getByRole("button", { name: "Accept cookies" }));
     await waitFor(() => expect(script()).toBeTruthy());
   });
 

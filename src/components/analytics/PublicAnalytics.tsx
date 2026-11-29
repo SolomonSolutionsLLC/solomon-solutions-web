@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { usePathname } from "next/navigation";
 import { CONSENT_LIFETIME_MS, canUseDefaultAnalytics, createPublicAnalytics, effectiveChoice, encodeConsent, hasPrivacySignal, publicPage, readConsent, type AnalyticsChoice, type AnalyticsPolicy, type PublicAnalyticsConfig } from "@/lib/public-analytics";
 import styles from "./PublicAnalytics.module.css";
@@ -36,6 +36,10 @@ export function PublicAnalytics({ config }: { config: PublicAnalyticsConfig }) {
   const [policy, setPolicy] = useState<AnalyticsPolicy | null>(null);
   const [defaultCapable, setDefaultCapable] = useState(false);
   const notice = useRef<HTMLDivElement>(null);
+  const panel = useRef<HTMLElement>(null);
+  const settings = useRef<HTMLButtonElement>(null);
+  const panelId = useId();
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const record = sessionRecord ?? raw;
   const choice = readConsent(record);
   const serializedConfig = JSON.stringify(config);
@@ -123,6 +127,13 @@ export function PublicAnalytics({ config }: { config: PublicAnalyticsConfig }) {
     };
   }, [record, choice, sessionRecord, config.storageKey, controller, pathname, policy]);
 
+  useEffect(() => { if (settingsOpen) panel.current?.focus(); }, [settingsOpen]);
+
+  function closeSettings() {
+    setSettingsOpen(false);
+    settings.current?.focus();
+  }
+
   function choose(next: AnalyticsChoice) {
     if (next === "rejected") controller?.stop(true);
     let persisted = false;
@@ -133,6 +144,7 @@ export function PublicAnalytics({ config }: { config: PublicAnalyticsConfig }) {
     } catch { /* The choice still works for this page when storage is unavailable. */ }
     setSessionRecord(persisted ? null : nextRecord);
     window.dispatchEvent(new Event(CHANGE_EVENT));
+    closeSettings();
     if (persisted && next === "accepted" && controller?.wasRevoked()) window.location.reload();
   }
 
@@ -155,9 +167,8 @@ export function PublicAnalytics({ config }: { config: PublicAnalyticsConfig }) {
       </section>
     );
   }
-  if (blocked || choice !== null) return null;
   if (policy.defaultOn) {
-    if (!defaultCapable) return null;
+    if (blocked || choice !== null || !defaultCapable) return null;
     return (
       <div ref={notice} className={styles.notice}>
         <span>We use optional cookies to measure visits to our public site. <a href={config.privacyHref}>Privacy &amp; analytics settings</a></span>
@@ -167,12 +178,19 @@ export function PublicAnalytics({ config }: { config: PublicAnalyticsConfig }) {
   }
   return (
     <div className={styles.root}>
-      <section className={styles.panel} aria-label="Website analytics preferences">
-        <h2>Optional website analytics</h2>
-        <p>May we use Google Analytics to measure visits to our public website? Google receives basic visit and device data. We do not send form entries or use this integration for advertising.</p>
-        <a href={config.privacyHref}>Read about website analytics</a>
-        {controls}
-      </section>
+      {settingsOpen && (
+        <section id={panelId} ref={panel} tabIndex={-1} className={styles.panel} aria-label="Cookie preferences"
+          onKeyDown={(event) => { if (event.key === "Escape") closeSettings(); }}>
+          <p>Website analytics is optional. <a href={config.privacyHref}>Read about website analytics</a>.</p>
+          {blocked && <p className={styles.signal}>Your browser’s privacy preference is keeping optional cookies off.</p>}
+          <div className={styles.actions}>
+            <button type="button" onClick={() => choose("rejected")}>Reject cookies</button>
+            {!blocked && <button type="button" onClick={() => choose("accepted")}>Accept cookies</button>}
+          </div>
+        </section>
+      )}
+      <button ref={settings} type="button" className={styles.settings} aria-controls={settingsOpen ? panelId : undefined}
+        aria-expanded={settingsOpen} onClick={() => setSettingsOpen(!settingsOpen)}>Cookies</button>
     </div>
   );
 }
