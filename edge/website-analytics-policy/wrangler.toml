@@ -1,0 +1,13 @@
+name = "solomon-website-analytics-policy"
+main = "worker.mjs"
+compatibility_date = "2026-11-29"
+workers_dev = false
+preview_urls = false
+
+[[routes]]
+pattern = "solomonsolutions.tech/api/website-analytics-policy"
+zone_name = "solomonsolutions.tech"
+
+[vars]
+WEBSITE_ANALYTICS_ENABLED = "0"
+WEBSITE_ANALYTICS_US_OPT_OUT = "0"

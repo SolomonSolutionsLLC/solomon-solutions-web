@@ -17,7 +17,9 @@ export function readConsent(raw: string | null, now = Date.now()): AnalyticsChoi
   try {
     const value = JSON.parse(raw);
     if (value.version !== 1 || !["accepted", "rejected"].includes(value.choice)) return null;
-    if (!Number.isFinite(value.savedAt) || value.savedAt > now || now - value.savedAt >= CONSENT_LIFETIME_MS) return null;
+    if (!Number.isFinite(value.savedAt) || value.savedAt < 0 || value.savedAt > now) return null;
+    // A rejected choice must not silently reactivate US default-on collection.
+    if (value.choice === "accepted" && now - value.savedAt >= CONSENT_LIFETIME_MS) return null;
     return value.choice;
   } catch { return null; }
 }
@@ -27,7 +29,7 @@ export function encodeConsent(choice: AnalyticsChoice, now = Date.now()): string
 }
 
 export function hasPrivacySignal(browser: Window): boolean {
-  return browser.navigator.doNotTrack === "1" ||
+  return browser.navigator.doNotTrack === "1" || (browser as Window & { doNotTrack?: string }).doNotTrack === "1" ||
     (browser.navigator as Navigator & { globalPrivacyControl?: boolean }).globalPrivacyControl === true;
 }
 
@@ -42,12 +44,32 @@ export function publicPage(config: PublicAnalyticsConfig, location: Pick<Locatio
   };
 }
 
+export type AnalyticsPolicy = { enabled: boolean; blocked: boolean; defaultOn: boolean };
+
+export function effectiveChoice(policy: AnalyticsPolicy | null, choice: AnalyticsChoice | null,
+  hasSignal: boolean, canUseDefault: boolean): AnalyticsChoice | null {
+  if (!policy?.enabled || policy.blocked || hasSignal) return "rejected";
+  return choice ?? (policy.defaultOn && canUseDefault ? "accepted" : null);
+}
+
+export function canUseDefaultAnalytics(storage: Storage, key: string) {
+  try {
+    if (storage.getItem(key) !== null) return false;
+    const probe = key + "-probe";
+    storage.setItem(probe, "1");
+    const writable = storage.getItem(probe) === "1";
+    storage.removeItem(probe);
+    return writable;
+  } catch { return false; }
+}
+
 type AnalyticsWindow = Window & { dataLayer?: unknown[]; [key: `ga-disable-${string}`]: boolean };
 
 export function createPublicAnalytics(config: PublicAnalyticsConfig, browser: Window) {
   const target = browser as AnalyticsWindow;
   let initialized = false;
   let lastPath: string | null = null;
+  let revoked = false;
   const disableKey = `ga-disable-${config.measurementId}` as const;
 
   // Keep this signature: gtag consumes arguments objects from the data layer.
@@ -60,6 +82,11 @@ export function createPublicAnalytics(config: PublicAnalyticsConfig, browser: Wi
 
   function stop(clearCookies = false) {
     target[disableKey] = true;
+    if (clearCookies && initialized) {
+      revoked = true;
+      browser.document.getElementById("public-site-google-analytics")?.remove();
+      if (target.dataLayer) target.dataLayer.length = 0;
+    }
     if (clearCookies && config.hosts.includes(browser.location.hostname) && browser.location.protocol === "https:") {
       // This integration creates host-only cookies; never touch app-subdomain cookies.
       for (const name of ["_ga", `_ga_${config.measurementId.slice(2)}`]) {
@@ -75,6 +102,7 @@ export function createPublicAnalytics(config: PublicAnalyticsConfig, browser: Wi
       lastPath = null;
       return;
     }
+    if (revoked) return;
     target[disableKey] = false;
     if (lastPath === pathname) return;
     const options = {
@@ -87,6 +115,7 @@ export function createPublicAnalytics(config: PublicAnalyticsConfig, browser: Wi
       cookie_update: false,
       cookie_flags: "SameSite=Lax;Secure",
       ignore_referrer: true,
+      user_id: null,
       // Intentionally give up campaign attribution rather than read arbitrary URL data.
       campaign_id: "", campaign_source: "", campaign_medium: "",
       campaign_name: "", campaign_term: "", campaign_content: "",
@@ -121,5 +150,5 @@ export function createPublicAnalytics(config: PublicAnalyticsConfig, browser: Wi
     lastPath = pathname;
   }
 
-  return { track, stop };
+  return { track, stop, wasRevoked: () => revoked };
 }

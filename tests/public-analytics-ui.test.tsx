@@ -7,14 +7,15 @@ import { publicAnalyticsConfig } from "@/lib/public-analytics-config";
 vi.mock("next/navigation", () => ({ usePathname: () => "/" }));
 const config = { ...publicAnalyticsConfig, enabled: true, measurementId: "G-TEST123456" };
 beforeEach(() => {
+  vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, json: async () => ({ enabled: true, defaultOn: false, blocked: false }) })));
   window.localStorage.clear();
   document.head.querySelectorAll("#public-site-google-analytics").forEach(node => node.remove());
   delete (window as Window & {dataLayer?: unknown[]}).dataLayer;
 });
-afterEach(() => cleanup());
-it("starts collapsed without loading analytics and saves rejection", () => {
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+it("starts collapsed without loading analytics and saves rejection", async () => {
   render(<PublicAnalytics config={config} />);
-  const toggle = screen.getByRole("button", {name:"Cookies"});
+  const toggle = await screen.findByRole("button", {name:"Cookies"});
   expect(toggle.getAttribute("aria-expanded")).toBe("false");
   expect(screen.queryByRole("region")).toBeNull();
   expect(document.querySelector("#public-site-google-analytics")).toBeNull();
@@ -26,9 +27,9 @@ it("starts collapsed without loading analytics and saves rejection", () => {
   expect(document.activeElement).toBe(toggle);
   expect(document.querySelector("#public-site-google-analytics")).toBeNull();
 });
-it("closes on Escape or another toggle click and restores keyboard focus", () => {
+it("closes on Escape or another toggle click and restores keyboard focus", async () => {
   render(<PublicAnalytics config={config} />);
-  const toggle = screen.getByRole("button", {name:"Cookies"});
+  const toggle = await screen.findByRole("button", {name:"Cookies"});
   fireEvent.click(toggle);
   fireEvent.keyDown(screen.getByRole("region"), {key:"Escape"});
   expect(screen.queryByRole("region")).toBeNull();
@@ -36,9 +37,9 @@ it("closes on Escape or another toggle click and restores keyboard focus", () =>
   fireEvent.click(toggle); fireEvent.click(toggle);
   expect(screen.queryByRole("region")).toBeNull();
 });
-it("loads analytics only after acceptance and lets visitors reopen to withdraw", () => {
+it("loads analytics only after acceptance and lets visitors reopen to withdraw", async () => {
   render(<PublicAnalytics config={config} />);
-  const toggle = screen.getByRole("button", {name:"Cookies"});
+  const toggle = await screen.findByRole("button", {name:"Cookies"});
   fireEvent.click(toggle);
   fireEvent.click(screen.getByRole("button", {name:"Accept cookies"}));
   expect(document.querySelector("#public-site-google-analytics")).toBeTruthy();

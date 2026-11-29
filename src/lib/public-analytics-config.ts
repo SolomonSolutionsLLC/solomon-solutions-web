@@ -10,7 +10,7 @@ export const publicAnalyticsConfig: PublicAnalyticsConfig = {
   hosts: ["solomonsolutions.tech", "www.solomonsolutions.tech"],
   canonicalOrigin: "https://solomonsolutions.tech",
   storageKey: "solomon-public-analytics-consent-v1",
-  privacyHref: "/privacy#website-analytics",
+  privacyHref: "/privacy#website-analytics-settings",
   pages: {
     "/": "Solomon Solutions | Software, systems and counsel",
     "/privacy": "Solomon Solutions | Website analytics and privacy",

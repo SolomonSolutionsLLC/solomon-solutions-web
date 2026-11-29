@@ -7,3 +7,10 @@
 .root button:focus-visible, .panel:focus-visible { outline: 3px solid #517dc5; outline-offset: 3px; }
 .settings { box-shadow: 0 2px 8px #0002; font-size: 12px; }
 .signal { margin: 0 0 .65rem; }
+.inline { max-width: 48rem; width: 100%; margin: 0 auto 4rem; padding: 0 1.5rem; scroll-margin-top: 2rem; }
+.inline h2 { font-size: 1.5rem; font-weight: 600; }
+.notice { display: flex; gap: 1rem; justify-content: space-between; align-items: center; padding: .75rem 1.5rem; color: #17223b; background: #f4f0e8; font-size: .875rem; }
+.notice[hidden] { display: none; }
+.notice a { text-decoration: underline; }
+.notice button { cursor: pointer; font-size: 1.4rem; min-width: 44px; min-height: 44px; }
+.notice { position: fixed; bottom: 1rem; left: 1rem; right: 1rem; width: fit-content; max-width: calc(100% - 2rem); z-index: 150; border: 1px solid #697384; border-radius: 8px; box-shadow: 0 4px 18px #0002; }
